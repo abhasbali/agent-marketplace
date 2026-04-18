@@ -1,0 +1,236 @@
+version: '3.9'
+
+# ============================================================
+# Docker Compose — AWS Optimized
+# For EC2 deployment with Groq API (no Ollama)
+# Usage: docker-compose -f docker-compose.aws.yml up -d
+# ============================================================
+
+services:
+
+  # ── Auth Service ─────────────────────────────────────────
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: auth-service
+    command: python -m uvicorn auth_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - JWT_SECRET=${JWT_SECRET}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "auth-service"
+
+  # ── Planner Agent ────────────────────────────────────────
+  agent-planner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-planner
+    command: python -m uvicorn agents.planner.main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "agent-planner"
+
+  # ── Research Agent ───────────────────────────────────────
+  agent-research:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-research
+    command: python -m uvicorn agents.research.main:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "agent-research"
+
+  # ── Code Agent ───────────────────────────────────────────
+  agent-code:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-code
+    command: python -m uvicorn agents.code.main:app --host 0.0.0.0 --port 8003
+    ports:
+      - "8003:8003"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "agent-code"
+
+  # ── Data Agent ───────────────────────────────────────────
+  agent-data:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-data
+    command: python -m uvicorn agents.data.main:app --host 0.0.0.0 --port 8004
+    ports:
+      - "8004:8004"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8004/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "agent-data"
+
+  # ── Execution Agent ──────────────────────────────────────
+  agent-execution:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-execution
+    command: python -m uvicorn agents.execution.main:app --host 0.0.0.0 --port 8005
+    ports:
+      - "8005:8005"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8005/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "agent-execution"
+
+  # ── Orchestrator ─────────────────────────────────────────
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orchestrator
+    command: python -m uvicorn orchestrator.main:app --host 0.0.0.0 --port 8010 --workers 2
+    ports:
+      - "8010:8010"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LLM_PROVIDER=groq
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    restart: unless-stopped
+    depends_on:
+      - auth-service
+      - agent-planner
+      - agent-research
+      - agent-code
+      - agent-data
+      - agent-execution
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8010/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "orchestrator"
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────
+  nginx:
+    image: nginx:latest
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+    depends_on:
+      - orchestrator
+    networks:
+      - agent-net
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/multi-agent-platform"
+        awslogs-region: "us-east-1"
+        awslogs-stream-prefix: "nginx"
+
+networks:
+  agent-net:
+    driver: bridge

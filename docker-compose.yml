@@ -1,0 +1,216 @@
+version: '3.9'
+
+# ============================================================
+# Docker Compose — Multi-Agent Platform
+# Optional containerized alternative to systemd deployment
+# Usage: docker-compose up -d
+# ============================================================
+
+x-agent-defaults: &agent-defaults
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file: .env
+  restart: unless-stopped
+  networks:
+    - agent-net
+  depends_on:
+    ollama:
+      condition: service_healthy
+
+services:
+
+  # ── Ollama (Local LLM) ───────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    networks:
+      - agent-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── Pull LLM model on startup ────────────────────────────
+  ollama-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c", "ollama pull llama3.2"]
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    networks:
+      - agent-net
+    restart: "no"
+
+  # ── Auth Service ─────────────────────────────────────────
+  auth-service:
+    <<: *agent-defaults
+    container_name: auth-service
+    command: python -m uvicorn auth_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Planner Agent ────────────────────────────────────────
+  agent-planner:
+    <<: *agent-defaults
+    container_name: agent-planner
+    command: python -m uvicorn agents.planner.main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Research Agent ───────────────────────────────────────
+  agent-research:
+    <<: *agent-defaults
+    container_name: agent-research
+    command: python -m uvicorn agents.research.main:app --host 0.0.0.0 --port 8002
+    ports:
+      - "8002:8002"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Code Agent ───────────────────────────────────────────
+  agent-code:
+    <<: *agent-defaults
+    container_name: agent-code
+    command: python -m uvicorn agents.code.main:app --host 0.0.0.0 --port 8003
+    ports:
+      - "8003:8003"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Data Agent ───────────────────────────────────────────
+  agent-data:
+    <<: *agent-defaults
+    container_name: agent-data
+    command: python -m uvicorn agents.data.main:app --host 0.0.0.0 --port 8004
+    ports:
+      - "8004:8004"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8004/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Execution Agent ──────────────────────────────────────
+  agent-execution:
+    <<: *agent-defaults
+    container_name: agent-execution
+    command: python -m uvicorn agents.execution.main:app --host 0.0.0.0 --port 8005
+    ports:
+      - "8005:8005"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - SAFE_EXECUTION=true
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8005/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Orchestrator ─────────────────────────────────────────
+  orchestrator:
+    <<: *agent-defaults
+    container_name: orchestrator
+    command: python -m uvicorn orchestrator.main:app --host 0.0.0.0 --port 8010 --workers 2
+    ports:
+      - "8010:8010"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - PLANNER_URL=http://agent-planner:8001
+      - RESEARCH_URL=http://agent-research:8002
+      - CODE_URL=http://agent-code:8003
+      - DATA_URL=http://agent-data:8004
+      - EXECUTION_URL=http://agent-execution:8005
+    depends_on:
+      agent-planner:
+        condition: service_healthy
+      agent-research:
+        condition: service_healthy
+      agent-code:
+        condition: service_healthy
+      agent-data:
+        condition: service_healthy
+      agent-execution:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8010/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Frontend ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+    container_name: frontend
+    ports:
+      - "3000:80"
+    networks:
+      - agent-net
+    depends_on:
+      - orchestrator
+      - auth-service
+
+  # ── Nginx (production reverse proxy) ────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/dist:/var/www/multi-agent-platform:ro
+    networks:
+      - agent-net
+    depends_on:
+      - orchestrator
+      - auth-service
+    restart: unless-stopped
+
+networks:
+  agent-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  ollama_data:
+    driver: local

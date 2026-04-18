@@ -1,0 +1,30 @@
+{
+  "$schema": "https://railway.app/schema.json",
+  "name": "Multi-Agent Platform",
+  "description": "Production-ready multi-agent AI system with 5 specialized agents",
+  "services": {
+    "orchestrator": {
+      "dockerfile": "Dockerfile",
+      "buildContext": ".",
+      "restartPolicy": "unless-stopped",
+      "variables": {
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "LLM_PROVIDER": "groq"
+      },
+      "startCommand": "python -m uvicorn orchestrator.main:app --host 0.0.0.0 --port $PORT"
+    }
+  },
+  "requiredEnvVars": [
+    {
+      "name": "GROQ_API_KEY",
+      "description": "Groq API key from https://console.groq.com/keys",
+      "secret": true
+    },
+    {
+      "name": "JWT_SECRET",
+      "description": "Secret key for JWT token generation",
+      "secret": true
+    }
+  ]
+}

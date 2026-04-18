@@ -1,0 +1,22 @@
+[Unit]
+Description=AgentOS - Auth Service
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/opt/multi-agent-platform
+EnvironmentFile=/opt/multi-agent-platform/.env
+ExecStart=/opt/multi-agent-platform/venv/bin/python -m uvicorn auth_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=agent-auth
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,210 @@
+{
+  "info": {
+    "name": "AgentOS - Multi-Agent Platform",
+    "description": "Complete API collection for the Multi-Agent Platform. Set {{base_url}} to http://localhost and {{token}} after login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost" },
+    { "key": "auth_url", "value": "http://localhost:8000" },
+    { "key": "orch_url", "value": "http://localhost:8010" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (admin)",
+          "event": [{ "listen": "test", "script": { "exec": ["const r = pm.response.json();", "pm.collectionVariables.set('token', r.access_token);", "pm.test('Login OK', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "url": "{{auth_url}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"admin\", \"password\": \"Admin@1234!\"}" }
+          }
+        },
+        {
+          "name": "Login (user1)",
+          "request": {
+            "method": "POST",
+            "url": "{{auth_url}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"user1\", \"password\": \"User@1234!\"}" }
+          }
+        },
+        {
+          "name": "Register new user",
+          "request": {
+            "method": "POST",
+            "url": "{{auth_url}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"username\": \"newuser\", \"password\": \"NewUser@1234!\", \"email\": \"new@example.com\"}" }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{auth_url}}/auth/logout",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Health Check",
+          "request": { "method": "GET", "url": "{{auth_url}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "Orchestrator",
+      "item": [
+        {
+          "name": "Complex Query (Sequential)",
+          "request": {
+            "method": "POST",
+            "url": "{{orch_url}}/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"query\": \"Research transformer architecture and write a minimal Python attention mechanism\",\n  \"context\": {},\n  \"parallel\": false\n}" }
+          }
+        },
+        {
+          "name": "Complex Query (Parallel)",
+          "request": {
+            "method": "POST",
+            "url": "{{orch_url}}/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"query\": \"Give me research on LLMs and a Python script to benchmark them\",\n  \"parallel\": true\n}" }
+          }
+        },
+        {
+          "name": "Agent Status",
+          "request": {
+            "method": "GET",
+            "url": "{{orch_url}}/agents/status",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Agent Cards (Marketplace)",
+          "request": {
+            "method": "GET",
+            "url": "{{orch_url}}/agents/cards",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Orchestrator Health",
+          "request": { "method": "GET", "url": "{{orch_url}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "Agents",
+      "item": [
+        {
+          "name": "Planner - Decompose task",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8001/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Build a real-time chat application with authentication and message history\",\n  \"context\": {}\n}" }
+          }
+        },
+        {
+          "name": "Research - Explain topic",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8002/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Explain the CAP theorem and its implications for distributed databases\",\n  \"context\": {\"tool\": \"summarize\"}\n}" }
+          }
+        },
+        {
+          "name": "Code - Generate Python",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8003/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Implement a generic rate limiter using the token bucket algorithm\",\n  \"context\": {\"language\": \"python\", \"action\": \"generate\"}\n}" }
+          }
+        },
+        {
+          "name": "Code - Debug code",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8003/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Debug and fix this broken code\",\n  \"context\": {\n    \"language\": \"python\",\n    \"action\": \"debug\",\n    \"existing_code\": \"def fib(n):\\n    return fib(n-1) + fib(n-2)\"\n  }\n}" }
+          }
+        },
+        {
+          "name": "Data - Analyze dataset",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8004/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Analyze customer churn data and recommend ML models for prediction\",\n  \"context\": {\n    \"tool\": \"ml_recommend\",\n    \"dataset\": {\"rows\": 50000, \"features\": [\"age\", \"tenure\", \"usage\", \"complaints\"], \"target\": \"churned\"}\n  }\n}" }
+          }
+        },
+        {
+          "name": "Data - Generate SQL",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8004/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"Write SQL to find top 10 customers by total revenue in last 30 days with their order counts\",\n  \"context\": {\"tool\": \"sql_generate\"}\n}" }
+          }
+        },
+        {
+          "name": "Execution - List processes",
+          "request": {
+            "method": "POST",
+            "url": "http://localhost:8005/run",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"task\": \"List all running Python processes and their memory usage\",\n  \"context\": {\n    \"tool\": \"shell_execute\",\n    \"command\": \"ps aux | grep python | grep -v grep\"\n  }\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health Checks",
+      "item": [
+        { "name": "Auth Health", "request": { "method": "GET", "url": "http://localhost:8000/health" } },
+        { "name": "Planner Health", "request": { "method": "GET", "url": "http://localhost:8001/health" } },
+        { "name": "Research Health", "request": { "method": "GET", "url": "http://localhost:8002/health" } },
+        { "name": "Code Health", "request": { "method": "GET", "url": "http://localhost:8003/health" } },
+        { "name": "Data Health", "request": { "method": "GET", "url": "http://localhost:8004/health" } },
+        { "name": "Execution Health", "request": { "method": "GET", "url": "http://localhost:8005/health" } },
+        { "name": "Orchestrator Health", "request": { "method": "GET", "url": "http://localhost:8010/health" } }
+      ]
+    }
+  ]
+}
